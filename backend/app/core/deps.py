@@ -4,6 +4,7 @@ from fastapi import Cookie, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.core.security import hash_token
+from app.db.audit import set_audit_user
 from app.db.session import get_db
 from app.models.user import User, UserSession
 
@@ -24,6 +25,7 @@ def get_current_user(
     user = db.get(User, session.user_id)
     if user is None or not user.is_active:
         raise HTTPException(status_code=401, detail="Not authenticated")
+    set_audit_user(db, user.id)
     return user
 
 
@@ -33,4 +35,4 @@ def require_role(*roles: str):
             raise HTTPException(status_code=403, detail="Insufficient permissions")
         return user
 
-    return checker
+    return checker 

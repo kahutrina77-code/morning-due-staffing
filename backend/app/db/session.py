@@ -4,6 +4,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import get_settings
+from app.db import audit  # noqa: F401  (registers the audit hook)
 
 settings = get_settings()
 
