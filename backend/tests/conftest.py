@@ -133,3 +133,79 @@ def staff_user(make_user):
 def staff_client(client, staff_user, login):
     assert login(staff_user.email).status_code == 200
     return client
+
+@pytest.fixture
+def owner_user(make_user):
+    return make_user("owner")
+
+
+@pytest.fixture
+def owner_client(owner_user):
+    """A second, separately logged-in client, so staff and owner can act in one test."""
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+
+    owner = TestClient(app)
+    response = owner.post(
+        "/api/v1/auth/login", json={"email": owner_user.email, "password": PASSWORD}
+    )
+    assert response.status_code == 200, response.text
+    return owner
+
+
+@pytest.fixture
+def new_posting(staff_client):
+    """Factory: creates a caregiver, a facility and a posting in the given status."""
+    import itertools
+
+    counter = itertools.count(1)
+    chains = {
+        "pending": [],
+        "hired": ["hired"],
+        "declined": ["declined"],
+        "ended": ["hired", "ended"],
+    }
+
+    def _make(status="pending", caregiver_name=None, facility_name=None) -> dict:
+        n = next(counter)
+        caregiver = staff_client.post(
+            "/api/v1/caregivers",
+            json={
+                "full_name": caregiver_name or f"Test Caregiver {n}",
+                "phone": f"42555500{n:02d}",
+                "city": "Everett",
+                "credential": "CNA",
+            },
+        )
+        assert caregiver.status_code == 201, caregiver.text
+        facility = staff_client.post(
+            "/api/v1/facilities",
+            json={
+                "name": facility_name or f"Test Facility {n}",
+                "facility_type": "afh",
+                "manager_name": "Jane Doe",
+                "phone": "4255550100",
+                "address": "123 Example St",
+                "city": "Everett",
+            },
+        )
+        assert facility.status_code == 201, facility.text
+        posting = staff_client.post(
+            "/api/v1/postings",
+            json={
+                "caregiver_id": caregiver.json()["id"],
+                "facility_id": facility.json()["id"],
+            },
+        )
+        assert posting.status_code == 201, posting.text
+        result = posting.json()
+        for step in chains[status]:
+            patched = staff_client.patch(
+                f"/api/v1/postings/{result['id']}", json={"status": step}
+            )
+            assert patched.status_code == 200, patched.text
+            result = patched.json()
+        return result
+
+    return _make
