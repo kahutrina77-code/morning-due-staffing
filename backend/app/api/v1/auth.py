@@ -7,10 +7,10 @@ from sqlalchemy.orm import Session
 from app.core import security
 from app.core.config import get_settings
 from app.core.deps import SESSION_COOKIE, get_current_user, require_role
+from app.db.audit import set_audit_user
 from app.db.session import get_db
 from app.models.user import User, UserSession
 from app.schemas.auth import LoginRequest, MfaCodeIn, MfaSetupOut, UserOut
-from app.db.audit import set_audit_user
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 settings = get_settings()
@@ -31,6 +31,8 @@ def login(body: LoginRequest, response: Response, db: Session = Depends(get_db))
     if user is None or not user.is_active:
         security.verify_dummy(body.password)
         raise _invalid()
+
+    set_audit_user(db, user.id)
 
     if user.locked_until and user.locked_until > now:
         raise HTTPException(status_code=429, detail="Account temporarily locked. Try later.")
@@ -57,11 +59,6 @@ def login(body: LoginRequest, response: Response, db: Session = Depends(get_db))
         user.password_hash = security.hash_password(body.password)
     user.failed_login_count = 0
     user.locked_until = None
-    if user is None or not user.is_active:
-        security.verify_dummy(body.password)
-        raise _invalid()
-
-    set_audit_user(db, user.id)
 
     token = security.new_session_token()
     db.add(
