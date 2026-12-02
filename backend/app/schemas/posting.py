@@ -68,3 +68,11 @@ class PostingOut(BaseModel):
 class PostingHistoryItem(PostingOut):
     # 1 = the first facility this caregiver was ever submitted to
     sequence: int = 0
+
+class PostingRef(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    status: PostingStatus
+    caregiver: CaregiverRef
+    facility: FacilityRef
