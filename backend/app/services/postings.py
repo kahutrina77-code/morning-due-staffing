@@ -10,6 +10,7 @@ from app.models.facility import Facility
 from app.models.posting import Posting
 from app.models.user import User
 from app.schemas.posting import PostingCreate, PostingUpdate
+from app.models.assignment import Assignment
 
 SIMILARITY_THRESHOLD = 0.3
 
@@ -215,6 +216,21 @@ def update_posting(db: Session, posting_id: uuid.UUID, data: PostingUpdate) -> P
                 status_code=409,
                 detail=f"Cannot change status from '{posting.status}' to '{new_status}'",
             )
+        if new_status == "ended":
+            open_assignment = db.scalar(
+                select(Assignment.id).where(
+                    Assignment.posting_id == posting.id,
+                    Assignment.status.in_(("scheduled", "active")),
+                )
+            )
+            if open_assignment is not None:
+                raise HTTPException(
+                    status_code=409,
+                    detail=(
+                        "This posting has an open assignment. "
+                        "Complete or cancel the assignment instead."
+                    ),
+                )
 
     for key, value in changes.items():
         setattr(posting, key, value)

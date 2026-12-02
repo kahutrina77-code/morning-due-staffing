@@ -11,6 +11,7 @@ dependencies = [
     "pydantic-settings",
     "argon2-cffi",
     "pyotp",
+    "tzdata",
 ]
 
 [project.optional-dependencies]

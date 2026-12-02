@@ -32,3 +32,4 @@ def test_bad_credential_rejected():
 def test_update_rejects_null_required_field():
     with pytest.raises(ValidationError):
         CaregiverUpdate(full_name=None)
+         
