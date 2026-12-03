@@ -28,6 +28,7 @@ class Posting(Base):
         ),
         Index("ix_postings_caregiver_submitted", "caregiver_id", "submitted_at"),
         Index("ix_postings_facility_submitted", "facility_id", "submitted_at"),
+        Index("ix_postings_hired_at", "hired_at"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(
@@ -48,7 +49,10 @@ class Posting(Base):
     notes: Mapped[str | None] = mapped_column(String(1000))
     submitted_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
-    )
+    )    
+    hired_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True)
+    )    
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )

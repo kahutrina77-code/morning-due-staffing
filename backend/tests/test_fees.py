@@ -20,6 +20,19 @@ def _patch(client, fee_id: str, **fields):
     return client.patch(f"/api/v1/fees/{fee_id}", json=fields)
 
 
+def _pay(client, fee_id: str, amount: str):
+    r = client.post(
+        f"/api/v1/fees/{fee_id}/payments",
+        json={"amount": amount, "paid_on": "2026-11-05", "method": "check"},
+    )
+    assert r.status_code == 201, r.text
+    return r
+
+
+def _get(client, fee_id: str) -> dict:
+    return client.get(f"/api/v1/fees/{fee_id}").json()
+
+
 def test_requires_login(client):
     assert client.get("/api/v1/fees").status_code == 401
 
@@ -74,28 +87,38 @@ def test_invalid_amount_is_rejected(owner_client, new_posting, extra):
     assert _create(owner_client, posting["id"], **extra).status_code == 422
 
 
-def test_payment_status_follows_the_money(owner_client, new_posting):
+def test_payment_status_follows_the_ledger(owner_client, new_posting):
     fee = _create(owner_client, new_posting("hired")["id"]).json()
     assert fee["payment_status"] == "pending"
 
     invoiced = _patch(owner_client, fee["id"], invoiced_on="2026-12-01").json()
     assert invoiced["payment_status"] == "invoiced"
 
-    partial = _patch(owner_client, fee["id"], amount_paid="500.00").json()
+    _pay(owner_client, fee["id"], "500.00")
+    partial = _get(owner_client, fee["id"])
     assert partial["payment_status"] == "partially_paid"
     assert D(partial["balance"]) == Decimal("1000.00")
 
-    paid = _patch(owner_client, fee["id"], amount_paid="1500.00").json()
+    _pay(owner_client, fee["id"], "1000.00")
+    paid = _get(owner_client, fee["id"])
     assert paid["payment_status"] == "paid"
     assert D(paid["balance"]) == 0
 
 
-def test_cannot_overpay_or_lower_fee_below_amount_paid(owner_client, new_posting):
+def test_cannot_lower_fee_below_amount_paid(owner_client, new_posting):
     fee = _create(owner_client, new_posting("hired")["id"]).json()
-    assert _patch(owner_client, fee["id"], amount_paid="1500.01").status_code == 409
+    _pay(owner_client, fee["id"], "500.00")
 
-    assert _patch(owner_client, fee["id"], amount_paid="500.00").status_code == 200
     assert _patch(owner_client, fee["id"], agreed_amount="400.00").status_code == 409
+    matched = _patch(owner_client, fee["id"], agreed_amount="500.00")
+    assert matched.status_code == 200
+    assert matched.json()["payment_status"] == "paid"
+
+
+def test_amount_paid_cannot_be_edited_directly(owner_client, new_posting):
+    fee = _create(owner_client, new_posting("hired")["id"]).json()
+    assert _patch(owner_client, fee["id"], amount_paid="100.00").status_code == 422
+    assert D(_get(owner_client, fee["id"])["amount_paid"]) == 0
 
 
 def test_waiving_a_fee(owner_client, new_posting):
@@ -122,8 +145,8 @@ def test_overdue_fees_are_flagged_and_filterable(owner_client, new_posting):
     assert overdue["total"] == 1
     assert overdue["items"][0]["id"] == late["id"]
 
-    paid = _patch(owner_client, late["id"], amount_paid="1500.00").json()
-    assert paid["is_overdue"] is False
+    _pay(owner_client, late["id"], "1500.00")
+    assert _get(owner_client, late["id"])["is_overdue"] is False
     assert owner_client.get("/api/v1/fees", params={"overdue": True}).json()["total"] == 0
 
 
@@ -134,7 +157,7 @@ def test_followup_filter_returns_only_unpaid_fees_due_for_followup(owner_client,
     settled = _create(
         owner_client, new_posting("hired")["id"], followup_due="2020-01-01"
     ).json()
-    _patch(owner_client, settled["id"], amount_paid="1500.00")
+    _pay(owner_client, settled["id"], "1500.00")
 
     r = owner_client.get("/api/v1/fees", params={"followup_due_by": "2030-01-01"}).json()
     assert r["total"] == 1
@@ -162,14 +185,14 @@ def test_patch_rejects_empty_body_and_null_required_fields(owner_client, new_pos
 
 def test_fee_changes_are_audited(owner_client, owner_user, new_posting, db):
     fee = _create(owner_client, new_posting("hired")["id"]).json()
-    _patch(owner_client, fee["id"], amount_paid="500.00")
+    _patch(owner_client, fee["id"], invoiced_on="2026-12-01")
 
     rows = list(
         db.scalars(select(AuditLog).where(AuditLog.table_name == "fees").order_by(AuditLog.id))
     )
     assert [r.action for r in rows] == ["INSERT", "UPDATE"]
     assert all(r.changed_by == owner_user.id for r in rows)
-    assert rows[1].new_data["payment_status"] == "partially_paid"
+    assert rows[1].new_data["payment_status"] == "invoiced"
 
 
 def test_staff_responses_never_contain_fee_data(staff_client, owner_client, new_posting):

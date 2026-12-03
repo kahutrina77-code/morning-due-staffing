@@ -55,6 +55,18 @@ def _load(db: Session, fee_id: uuid.UUID) -> Fee:
 def get_fee(db: Session, fee_id: uuid.UUID) -> Fee:
     return _load(db, fee_id)
 
+def lock_fee(db: Session, fee_id: uuid.UUID) -> Fee:
+    """Row-lock a fee so concurrent payments and edits can't race each other."""
+    stmt = (
+        select(Fee)
+        .where(Fee.id == fee_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    fee = db.scalars(stmt).first()
+    if fee is None:
+        raise HTTPException(status_code=404, detail="Fee not found")
+    return fee
 
 def _search_filter(q: str):
     return or_(
@@ -166,21 +178,23 @@ def create_fee(db: Session, data: FeeCreate, actor: User) -> Fee:
 
 
 def update_fee(db: Session, fee_id: uuid.UUID, data: FeeUpdate) -> Fee:
+    lock_fee(db, fee_id)
     fee = _load(db, fee_id)
     changes = data.model_dump(exclude_unset=True)
 
     agreed = changes.get("agreed_amount", fee.agreed_amount)
-    paid = changes.get("amount_paid", fee.amount_paid)
     invoiced_on = changes.get("invoiced_on", fee.invoiced_on)
     waived = changes.get("waived", fee.waived)
 
-    if paid > agreed:
-        raise HTTPException(409, "Amount paid cannot exceed the agreed fee")
+    if fee.amount_paid > agreed:
+        raise HTTPException(
+            status_code=409, detail="The agreed fee cannot be lower than the amount already paid"
+        )
 
     for key, value in changes.items():
         setattr(fee, key, value)
     fee.payment_status = derive_status(
-        agreed=agreed, paid=paid, invoiced_on=invoiced_on, waived=waived
+        agreed=agreed, paid=fee.amount_paid, invoiced_on=invoiced_on, waived=waived
     )
     db.commit()
     return _load(db, fee.id)

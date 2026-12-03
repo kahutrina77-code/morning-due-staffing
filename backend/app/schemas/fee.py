@@ -9,7 +9,6 @@ from app.schemas.posting import PostingRef
 
 PaymentStatus = Literal["pending", "invoiced", "partially_paid", "paid", "waived"]
 AgreedAmount = Annotated[Decimal, Field(gt=0, max_digits=8, decimal_places=2)]
-PaidAmount = Annotated[Decimal, Field(ge=0, max_digits=8, decimal_places=2)]
 
 
 class FeeCreate(BaseModel):
@@ -24,10 +23,10 @@ class FeeCreate(BaseModel):
 
 
 class FeeUpdate(BaseModel):
-    model_config = ConfigDict(str_strip_whitespace=True)
+    # forbid: sending amount_paid (now ledger-driven) is an error, not silently ignored
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
     agreed_amount: AgreedAmount | None = None
-    amount_paid: PaidAmount | None = None
     invoiced_on: date | None = None
     due_date: date | None = None
     followup_due: date | None = None
@@ -38,7 +37,7 @@ class FeeUpdate(BaseModel):
     def _check(self):
         if not self.model_fields_set:
             raise ValueError("Provide at least one field to change")
-        for name in ("agreed_amount", "amount_paid", "waived"):
+        for name in ("agreed_amount", "waived"):
             if name in self.model_fields_set and getattr(self, name) is None:
                 raise ValueError(f"{name} cannot be null")
         return self
