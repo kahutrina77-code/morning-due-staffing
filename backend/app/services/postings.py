@@ -11,6 +11,7 @@ from app.models.posting import Posting
 from app.models.user import User
 from app.schemas.posting import PostingCreate, PostingUpdate
 from app.models.assignment import Assignment
+from datetime import datetime, timezone
 
 SIMILARITY_THRESHOLD = 0.3
 
@@ -231,6 +232,8 @@ def update_posting(db: Session, posting_id: uuid.UUID, data: PostingUpdate) -> P
                         "Complete or cancel the assignment instead."
                     ),
                 )
+        if new_status == "hired" and posting.hired_at is None:
+            posting.hired_at = datetime.now(timezone.utc)
 
     for key, value in changes.items():
         setattr(posting, key, value)
