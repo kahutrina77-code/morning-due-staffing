@@ -9,7 +9,9 @@ from app.db.session import get_db
 from app.models.user import User
 from app.schemas.common import Page
 from app.schemas.fee import FeeCreate, FeeOut, FeeUpdate, PaymentStatus
+from app.schemas.payment import PaymentCreate, PaymentOut, PaymentVoid
 from app.services import fees as service
+from app.services import payments as payment_service
 
 owner_only = require_role("owner")
 
@@ -57,3 +59,29 @@ def get_fee(fee_id: uuid.UUID, db: Session = Depends(get_db)):
 @router.patch("/{fee_id}", response_model=FeeOut)
 def update_fee(fee_id: uuid.UUID, body: FeeUpdate, db: Session = Depends(get_db)):
     return service.update_fee(db, fee_id, body)
+
+
+@router.get("/{fee_id}/payments", response_model=list[PaymentOut])
+def list_payments(fee_id: uuid.UUID, db: Session = Depends(get_db)):
+    return payment_service.list_payments(db, fee_id)
+
+
+@router.post("/{fee_id}/payments", response_model=PaymentOut, status_code=201)
+def add_payment(
+    fee_id: uuid.UUID,
+    body: PaymentCreate,
+    db: Session = Depends(get_db),
+    user: User = Depends(owner_only),
+):
+    return payment_service.add_payment(db, fee_id, body, user)
+
+
+@router.post("/{fee_id}/payments/{payment_id}/void", response_model=PaymentOut)
+def void_payment(
+    fee_id: uuid.UUID,
+    payment_id: uuid.UUID,
+    body: PaymentVoid,
+    db: Session = Depends(get_db),
+    user: User = Depends(owner_only),
+):
+    return payment_service.void_payment(db, fee_id, payment_id, body, user)
