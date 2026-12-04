@@ -11,6 +11,9 @@ import pytest
 from dotenv import dotenv_values
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
+import atexit
+import shutil
+import tempfile
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 PASSWORD = "correct-horse-battery"
@@ -18,6 +21,9 @@ PASSWORD = "correct-horse-battery"
 _env_file = dotenv_values(BACKEND_DIR / ".env")
 _dev_url = os.environ.get("DATABASE_URL") or _env_file.get("DATABASE_URL") or ""
 _test_url = os.environ.get("TEST_DATABASE_URL") or _env_file.get("TEST_DATABASE_URL") or ""
+_storage_dir = tempfile.mkdtemp(prefix="md-test-storage-")
+os.environ["STORAGE_DIR"] = _storage_dir
+atexit.register(shutil.rmtree, _storage_dir, ignore_errors=True)
 
 
 def _same_database(a: str, b: str) -> bool:
