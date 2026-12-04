@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     secret_key: str
     database_url: str = ""
     session_hours: int = 12
+    storage_dir: str = "./storage"
 
 
 @lru_cache
