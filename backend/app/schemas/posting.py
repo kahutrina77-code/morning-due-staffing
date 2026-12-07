@@ -14,6 +14,7 @@ class PostingCreate(BaseModel):
     facility_id: uuid.UUID
     notes: str | None = Field(default=None, max_length=1000)
     confirm_resubmission: bool = False
+    confirm_expired_documents: bool = False
 
 
 class PostingUpdate(BaseModel):
@@ -61,6 +62,7 @@ class PostingOut(BaseModel):
     submitter: UserRef | None
     status: PostingStatus
     notes: str | None
+    sent_with_expired_documents: bool
     submitted_at: datetime
     updated_at: datetime
 
@@ -68,6 +70,7 @@ class PostingOut(BaseModel):
 class PostingHistoryItem(PostingOut):
     # 1 = the first facility this caregiver was ever submitted to
     sequence: int = 0
+
 
 class PostingRef(BaseModel):
     model_config = ConfigDict(from_attributes=True)
