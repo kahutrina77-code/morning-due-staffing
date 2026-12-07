@@ -206,3 +206,17 @@ def purge_document(db: Session, storage: LocalStorage, document_id: uuid.UUID) -
         storage.delete(key)
     except OSError:
         pass  # the record is gone; a leftover file is harmless and invisible
+
+def expired_documents(db: Session, caregiver_id: uuid.UUID) -> list[Document]:
+    """Unarchived documents whose expiry date has passed, oldest first."""
+    stmt = (
+        select(Document)
+        .where(
+            Document.caregiver_id == caregiver_id,
+            Document.archived_at.is_(None),
+            Document.expires_on.is_not(None),
+            Document.expires_on < business_today(),
+        )
+        .order_by(Document.expires_on, Document.id)
+    )
+    return list(db.scalars(stmt))

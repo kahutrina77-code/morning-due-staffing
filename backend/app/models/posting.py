@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, String, func, text
+from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Index, String, func, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -49,10 +49,11 @@ class Posting(Base):
     notes: Mapped[str | None] = mapped_column(String(1000))
     submitted_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
-    )    
-    hired_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True)
-    )    
+    )
+    hired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    sent_with_expired_documents: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="false"
+    )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )

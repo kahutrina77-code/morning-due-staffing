@@ -11,7 +11,11 @@ from app.models.posting import Posting
 from app.models.user import User
 from app.schemas.posting import PostingCreate, PostingUpdate
 from app.models.assignment import Assignment
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
+
+from app.core.timeutil import business_today
+from app.models.document import Document
+from app.services.documents import expired_documents
 
 SIMILARITY_THRESHOLD = 0.3
 
@@ -127,6 +131,14 @@ def caregiver_history(db: Session, caregiver_id: uuid.UUID) -> list[Posting]:
     )
     return list(db.scalars(stmt))
 
+def _expired_summary(document: Document, today: date) -> dict:
+    return {
+        "id": str(document.id),
+        "doc_type": document.doc_type,
+        "label": document.label,
+        "expires_on": document.expires_on.isoformat(),
+        "days_expired": (today - document.expires_on).days,
+    }
 
 def create_posting(db: Session, data: PostingCreate, actor: User) -> Posting:
     caregiver = db.get(Caregiver, data.caregiver_id)
@@ -182,11 +194,32 @@ def create_posting(db: Session, data: PostingCreate, actor: User) -> Posting:
             },
         )
 
+    expired = expired_documents(db, caregiver.id)
+    if expired and not data.confirm_expired_documents:
+        today = business_today()
+        summaries = [_expired_summary(d, today) for d in expired]
+        listing = ", ".join(
+            f"{s['label'] or s['doc_type']} (expired {s['expires_on']})" for s in summaries
+        )
+        plural = "s" if len(summaries) != 1 else ""
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "expired_documents_require_confirmation",
+                "message": (
+                    f"{caregiver_name} has {len(summaries)} expired document{plural}: "
+                    f"{listing}. Resubmit with confirm_expired_documents=true to proceed."
+                ),
+                "expired_documents": summaries,
+            },
+        )
+
     posting = Posting(
         caregiver_id=data.caregiver_id,
         facility_id=data.facility_id,
         submitted_by=actor.id,
         notes=data.notes,
+        sent_with_expired_documents=bool(expired),
     )
     db.add(posting)
     try:
@@ -204,7 +237,6 @@ def create_posting(db: Session, data: PostingCreate, actor: User) -> Posting:
             },
         )
     return _load(db, posting.id)
-
 
 def update_posting(db: Session, posting_id: uuid.UUID, data: PostingUpdate) -> Posting:
     posting = _load(db, posting_id)
