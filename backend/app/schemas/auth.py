@@ -1,6 +1,6 @@
 import uuid
 
-from pydantic import BaseModel, ConfigDict, EmailStr
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 
 class LoginRequest(BaseModel):
@@ -17,6 +17,7 @@ class UserOut(BaseModel):
     full_name: str
     role: str
     totp_enabled: bool
+    must_change_password: bool
 
 
 class MfaSetupOut(BaseModel):
@@ -26,3 +27,8 @@ class MfaSetupOut(BaseModel):
 
 class MfaCodeIn(BaseModel):
     code: str
+
+
+class ChangePasswordIn(BaseModel):
+    current_password: str
+    new_password: str = Field(min_length=12, max_length=128)

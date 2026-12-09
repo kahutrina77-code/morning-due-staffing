@@ -11,10 +11,11 @@ from app.models.user import User, UserSession
 SESSION_COOKIE = "md_session"
 
 
-def get_current_user(
+def get_session_user(
     token: str | None = Cookie(default=None, alias=SESSION_COOKIE),
     db: Session = Depends(get_db),
 ) -> User:
+    """Valid session only. Used by the few routes a user may call before changing a temporary password."""
     if not token:
         raise HTTPException(status_code=401, detail="Not authenticated")
 
@@ -29,10 +30,22 @@ def get_current_user(
     return user
 
 
+def get_current_user(user: User = Depends(get_session_user)) -> User:
+    if user.must_change_password:
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "code": "password_change_required",
+                "message": "You must change your password before continuing.",
+            },
+        )
+    return user
+
+
 def require_role(*roles: str):
     def checker(user: User = Depends(get_current_user)) -> User:
         if user.role not in roles:
             raise HTTPException(status_code=403, detail="Insufficient permissions")
         return user
 
-    return checker 
+    return checker

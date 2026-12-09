@@ -6,17 +6,15 @@ from sqlalchemy.orm import Session
 
 from app.core import security
 from app.core.config import get_settings
-from app.core.deps import SESSION_COOKIE, get_current_user, require_role
+from app.core.deps import SESSION_COOKIE, get_current_user, get_session_user, require_role
 from app.db.audit import set_audit_user
 from app.db.session import get_db
 from app.models.user import User, UserSession
-from app.schemas.auth import LoginRequest, MfaCodeIn, MfaSetupOut, UserOut
+from app.schemas.auth import ChangePasswordIn, LoginRequest, MfaCodeIn, MfaSetupOut, UserOut
+from app.services import accounts
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 settings = get_settings()
-
-MAX_FAILED_LOGINS = 5
-LOCK_MINUTES = 15
 
 
 def _invalid() -> HTTPException:
@@ -48,11 +46,7 @@ def login(body: LoginRequest, response: Response, db: Session = Depends(get_db))
         code_ok = security.verify_totp(user.totp_secret or "", body.totp_code or "")
 
     if not (password_ok and code_ok):
-        user.failed_login_count += 1
-        if user.failed_login_count >= MAX_FAILED_LOGINS:
-            user.locked_until = now + timedelta(minutes=LOCK_MINUTES)
-            user.failed_login_count = 0
-        db.commit()
+        accounts.register_failed_login(db, user, now)
         raise _invalid()
 
     if security.needs_rehash(user.password_hash):
@@ -99,8 +93,25 @@ def logout(
 
 
 @router.get("/me", response_model=UserOut)
-def me(user: User = Depends(get_current_user)):
+def me(user: User = Depends(get_session_user)):
     return user
+
+
+@router.post("/password", status_code=204)
+def change_password(
+    body: ChangePasswordIn,
+    token: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+    user: User = Depends(get_session_user),
+    db: Session = Depends(get_db),
+) -> Response:
+    accounts.change_own_password(
+        db,
+        user,
+        body.current_password,
+        body.new_password,
+        keep_token_hash=security.hash_token(token) if token else None,
+    )
+    return Response(status_code=204)
 
 
 @router.post("/mfa/setup", response_model=MfaSetupOut)
@@ -128,7 +139,7 @@ def mfa_enable(
     return user
 
 
-# Temporary route to prove role checks work; removed when the users router arrives
+# Kept so the role tests have an owner-only route to probe
 @router.get("/owner-test")
 def owner_test(user: User = Depends(require_role("owner"))):
     return {"ok": True, "role": user.role}
