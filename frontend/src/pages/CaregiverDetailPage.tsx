@@ -29,7 +29,12 @@ function HistoryRow({ item }: { item: PostingHistoryItem }) {
     <li className="rounded-xl border border-slate-200 bg-white p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="truncate font-semibold text-slate-900">{item.facility.name}</p>
+          <Link
+            to={`/facilities/${item.facility.id}`}
+            className="block truncate font-semibold text-teal-700"
+          >
+            {item.facility.name}
+          </Link>
           <p className="text-sm text-slate-600">{formatDateTime(item.submitted_at)}</p>
           <p className="text-sm text-slate-600">
             Submitted by {item.submitter?.full_name ?? "a removed user"}
@@ -174,7 +179,11 @@ export function CaregiverDetailPage() {
             <dd className="font-medium text-slate-900">{person.availability ?? "—"}</dd>
           </div>
         </dl>
-
+              {person.status === "active" && (
+          <LinkButton to={`/caregivers/${person.id}/submit`} fullWidth>
+            Submit to a facility
+          </LinkButton>
+        )}
         {toggle.isError && <ErrorNote>{errorText(toggle.error)}</ErrorNote>}
 
         <div className="grid grid-cols-2 gap-3">
