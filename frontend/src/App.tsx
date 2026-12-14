@@ -7,9 +7,13 @@ import { CaregiverDetailPage } from "./pages/CaregiverDetailPage";
 import { CaregiverFormPage } from "./pages/CaregiverFormPage";
 import { CaregiversPage } from "./pages/CaregiversPage";
 import { ChangePasswordPage } from "./pages/ChangePasswordPage";
-import { ComingSoon } from "./pages/ComingSoon";
+import { FacilitiesPage } from "./pages/FacilitiesPage";
+import { FacilityDetailPage } from "./pages/FacilityDetailPage";
+import { FacilityFormPage } from "./pages/FacilityFormPage";
 import { HomePage } from "./pages/HomePage";
 import { LoginPage } from "./pages/LoginPage";
+import { PostingsPage } from "./pages/PostingsPage";
+import { SubmitPostingPage } from "./pages/SubmitPostingPage";
 
 export default function App() {
   return (
@@ -24,8 +28,12 @@ export default function App() {
             <Route path="caregivers/new" element={<CaregiverFormPage />} />
             <Route path="caregivers/:id" element={<CaregiverDetailPage />} />
             <Route path="caregivers/:id/edit" element={<CaregiverFormPage />} />
-            <Route path="facilities" element={<ComingSoon title="Facilities" />} />
-            <Route path="postings" element={<ComingSoon title="Postings" />} />
+            <Route path="caregivers/:id/submit" element={<SubmitPostingPage />} />
+            <Route path="facilities" element={<FacilitiesPage />} />
+            <Route path="facilities/new" element={<FacilityFormPage />} />
+            <Route path="facilities/:id" element={<FacilityDetailPage />} />
+            <Route path="facilities/:id/edit" element={<FacilityFormPage />} />
+            <Route path="postings" element={<PostingsPage />} />
             <Route path="account" element={<AccountPage />} />
           </Route>
         </Route>
