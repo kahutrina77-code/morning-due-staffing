@@ -1,4 +1,5 @@
 import { useSearchParams } from "react-router";
+import { PlacementTabs } from "../components/PlacementTabs";
 import { PostingCard } from "../components/PostingCard";
 import { Button, ErrorNote, Field, Select } from "../components/ui";
 import { useDebounce } from "../hooks/useDebounce";
@@ -35,6 +36,7 @@ export function PostingsPage() {
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold tracking-tight text-slate-900">Postings</h1>
+      <PlacementTabs />
 
       <Field
         id="search"
