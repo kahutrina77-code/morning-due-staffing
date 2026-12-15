@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { updatePostingStatus, type PostingItem } from "../api/postings";
 import type { PostingStatus } from "../api/types";
 import { errorText } from "../lib/errors";
@@ -7,7 +7,7 @@ import { formatDateTime } from "../lib/format";
 import { POSTING_ACTION_LABELS, POSTING_STATUS_LABELS } from "../lib/labels";
 import { FINAL_STATUSES, NEXT_STATUSES } from "../lib/postings";
 import { PostingStatusBadge } from "./Badge";
-import { Button, ErrorNote } from "./ui";
+import { Button, ErrorNote, LinkButton } from "./ui";
 
 interface Props {
   posting: PostingItem;
@@ -17,15 +17,17 @@ interface Props {
 
 export function PostingCard({ posting, hide }: Props) {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
 
   const mutation = useMutation({
     mutationFn: (status: PostingStatus) => updatePostingStatus(posting.id, status),
-    onSuccess: async () => {
+    onSuccess: async (_saved, status) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["postings"] }),
         queryClient.invalidateQueries({ queryKey: ["caregivers"] }),
         queryClient.invalidateQueries({ queryKey: ["facilities"] }),
       ]);
+      if (status === "hired") navigate(`/postings/${posting.id}/assignment`);
     },
   });
 
@@ -39,6 +41,7 @@ export function PostingCard({ posting, hide }: Props) {
   }
 
   const next = NEXT_STATUSES[posting.status];
+  const hasAssignment = posting.status === "hired" || posting.status === "ended";
 
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -72,6 +75,14 @@ export function PostingCard({ posting, hide }: Props) {
         <p className="mt-2 text-sm font-medium text-amber-800">Sent with an expired document</p>
       )}
       {posting.notes && <p className="mt-2 text-sm text-slate-700">{posting.notes}</p>}
+
+      {hasAssignment && (
+        <div className="mt-3">
+          <LinkButton to={`/postings/${posting.id}/assignment`} variant="secondary" fullWidth>
+            Assignment
+          </LinkButton>
+        </div>
+      )}
 
       {next.length > 0 && (
         <div className="mt-3 grid grid-cols-2 gap-2">

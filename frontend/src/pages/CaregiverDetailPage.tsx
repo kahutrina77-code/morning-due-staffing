@@ -1,24 +1,31 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
-import {
-  getCaregiver,
-  getCaregiverDocuments,
-  getCaregiverPostings,
-  updateCaregiver,
-} from "../api/caregivers";
+import { getCaregiver, getCaregiverPostings, updateCaregiver } from "../api/caregivers";
 import { ApiError } from "../api/client";
-import type { DocumentItem, PostingHistoryItem, RecordStatus } from "../api/types";
-import { Badge, ExpiryBadge, PostingStatusBadge } from "../components/Badge";
+import { listCaregiverDocuments } from "../api/documents";
+import type { PostingHistoryItem, RecordStatus } from "../api/types";
+import { Badge, PostingStatusBadge } from "../components/Badge";
+import { DocumentCard } from "../components/DocumentCard";
 import { Button, ErrorNote, LinkButton } from "../components/ui";
 import { errorText } from "../lib/errors";
-import { formatDate, formatDateTime, formatPhone, plural } from "../lib/format";
-import { DOCUMENT_TYPE_LABELS } from "../lib/labels";
+import { formatDateTime, formatPhone, plural } from "../lib/format";
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({
+  title,
+  action,
+  children,
+}: {
+  title: string;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <section className="space-y-3">
-      <h2 className="text-lg font-semibold text-slate-900">{title}</h2>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-lg font-semibold text-slate-900">{title}</h2>
+        {action}
+      </div>
       {children}
     </section>
   );
@@ -49,33 +56,14 @@ function HistoryRow({ item }: { item: PostingHistoryItem }) {
         <p className="mt-2 text-sm font-medium text-amber-800">Sent with an expired document</p>
       )}
       {item.notes && <p className="mt-2 text-sm text-slate-700">{item.notes}</p>}
-    </li>
-  );
-}
-
-function DocumentRow({ document }: { document: DocumentItem }) {
-  const typeLabel = DOCUMENT_TYPE_LABELS[document.doc_type];
-  const expiry = document.expires_on
-    ? `Expires ${formatDate(document.expires_on)}`
-    : "No expiry date";
-  return (
-    <li className="rounded-xl border border-slate-200 bg-white p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="truncate font-semibold text-slate-900">{document.label ?? typeLabel}</p>
-          <p className="text-sm text-slate-600">
-            {document.label ? `${typeLabel} · ` : ""}
-            {expiry}
-          </p>
-        </div>
-        <ExpiryBadge status={document.expiry_status} />
-      </div>
-      <a
-        href={`/api/v1/documents/${document.id}/download`}
-        className="mt-2 inline-block text-sm font-semibold text-teal-700 underline"
-      >
-        Download
-      </a>
+      {(item.status === "hired" || item.status === "ended") && (
+        <Link
+          to={`/postings/${item.id}/assignment`}
+          className="mt-2 inline-block text-sm font-semibold text-teal-700 underline"
+        >
+          Assignment details
+        </Link>
+      )}
     </li>
   );
 }
@@ -83,6 +71,7 @@ function DocumentRow({ document }: { document: DocumentItem }) {
 export function CaregiverDetailPage() {
   const { id = "" } = useParams();
   const queryClient = useQueryClient();
+  const [showArchived, setShowArchived] = useState(false);
 
   const caregiver = useQuery({
     queryKey: ["caregivers", "detail", id],
@@ -94,8 +83,8 @@ export function CaregiverDetailPage() {
     enabled: caregiver.isSuccess,
   });
   const documents = useQuery({
-    queryKey: ["caregivers", "documents", id],
-    queryFn: () => getCaregiverDocuments(id),
+    queryKey: ["caregivers", "documents", id, showArchived],
+    queryFn: () => listCaregiverDocuments(id, showArchived),
     enabled: caregiver.isSuccess,
   });
 
@@ -113,7 +102,9 @@ export function CaregiverDetailPage() {
     return (
       <div className="space-y-4">
         <ErrorNote>
-          {missing ? "That caregiver doesn't exist." : errorText(caregiver.error, "Couldn't load this caregiver.")}
+          {missing
+            ? "That caregiver doesn't exist."
+            : errorText(caregiver.error, "Couldn't load this caregiver.")}
         </ErrorNote>
         <LinkButton to="/caregivers" variant="secondary">
           Back to caregivers
@@ -179,11 +170,13 @@ export function CaregiverDetailPage() {
             <dd className="font-medium text-slate-900">{person.availability ?? "—"}</dd>
           </div>
         </dl>
-              {person.status === "active" && (
+
+        {person.status === "active" && (
           <LinkButton to={`/caregivers/${person.id}/submit`} fullWidth>
             Submit to a facility
           </LinkButton>
         )}
+
         {toggle.isError && <ErrorNote>{errorText(toggle.error)}</ErrorNote>}
 
         <div className="grid grid-cols-2 gap-3">
@@ -212,17 +205,33 @@ export function CaregiverDetailPage() {
         )}
       </Section>
 
-      <Section title="Documents">
+      <Section
+        title="Documents"
+        action={<LinkButton to={`/caregivers/${person.id}/documents/new`}>Add</LinkButton>}
+      >
+        <label className="flex items-center gap-2 text-sm text-slate-700">
+          <input
+            type="checkbox"
+            checked={showArchived}
+            onChange={(event) => setShowArchived(event.target.checked)}
+            className="h-5 w-5 accent-teal-700"
+          />
+          Show archived
+        </label>
         {documents.isPending ? (
           <p className="text-sm text-slate-600">Loading...</p>
         ) : documents.isError ? (
           <ErrorNote>{errorText(documents.error, "Couldn't load the documents.")}</ErrorNote>
         ) : documents.data.length === 0 ? (
-          <p className="text-sm text-slate-600">No documents on file.</p>
+          <p className="text-sm text-slate-600">
+            {showArchived ? "No documents on file." : "No documents on file. Tap Add to upload one."}
+          </p>
         ) : (
           <ul className="space-y-3">
             {documents.data.map((document) => (
-              <DocumentRow key={document.id} document={document} />
+              <li key={document.id}>
+                <DocumentCard document={document} />
+              </li>
             ))}
           </ul>
         )}

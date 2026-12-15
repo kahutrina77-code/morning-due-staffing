@@ -45,13 +45,14 @@ interface RequestOptions {
 
 export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const hasBody = options.body !== undefined;
+  const isForm = hasBody && options.body instanceof FormData;
 
   let response: Response;
   try {
     response = await fetch(`/api/v1${path}`, {
       method: options.method ?? "GET",
-      headers: hasBody ? { "Content-Type": "application/json" } : undefined,
-      body: hasBody ? JSON.stringify(options.body) : undefined,
+      headers: hasBody && !isForm ? { "Content-Type": "application/json" } : undefined,
+      body: !hasBody ? undefined : isForm ? (options.body as FormData) : JSON.stringify(options.body),
       credentials: "same-origin",
     });
   } catch {
