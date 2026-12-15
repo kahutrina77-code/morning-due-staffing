@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router";
 import { updatePostingStatus, type PostingItem } from "../api/postings";
 import type { PostingStatus } from "../api/types";
+import { useAuth } from "../auth/context";
 import { errorText } from "../lib/errors";
 import { formatDateTime } from "../lib/format";
 import { POSTING_ACTION_LABELS, POSTING_STATUS_LABELS } from "../lib/labels";
@@ -18,6 +19,8 @@ interface Props {
 export function PostingCard({ posting, hide }: Props) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const isOwner = user?.role === "owner";
 
   const mutation = useMutation({
     mutationFn: (status: PostingStatus) => updatePostingStatus(posting.id, status),
@@ -77,10 +80,15 @@ export function PostingCard({ posting, hide }: Props) {
       {posting.notes && <p className="mt-2 text-sm text-slate-700">{posting.notes}</p>}
 
       {hasAssignment && (
-        <div className="mt-3">
+        <div className={`mt-3 grid gap-2 ${isOwner ? "grid-cols-2" : "grid-cols-1"}`}>
           <LinkButton to={`/postings/${posting.id}/assignment`} variant="secondary" fullWidth>
             Assignment
           </LinkButton>
+          {isOwner && (
+            <LinkButton to={`/postings/${posting.id}/fee`} variant="secondary" fullWidth>
+              Fee
+            </LinkButton>
+          )}
         </div>
       )}
 

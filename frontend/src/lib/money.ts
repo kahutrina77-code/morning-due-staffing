@@ -21,3 +21,18 @@ export function checkPayRate(text: string): string | null {
   if (amount > 500) return "That pay rate looks too high. The maximum is $500 per hour.";
   return null;
 }
+
+/** Dollars and cents, more than zero, up to 999,999.99, matching the server's limits. */
+export function checkAmount(text: string, what = "amount"): string | null {
+  const trimmed = text.trim();
+  if (!/^\d{1,6}(\.\d{1,2})?$/.test(trimmed)) {
+    return `Enter the ${what} in dollars, like 1500.00.`;
+  }
+  if (Number(trimmed) <= 0) return `The ${what} must be more than zero.`;
+  return null;
+}
+
+/** Whole cents, so amounts can be compared exactly. */
+export function toCents(value: string | number): number {
+  return Math.round(Number(value) * 100);
+}
