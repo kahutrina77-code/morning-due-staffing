@@ -4,6 +4,7 @@ import { api } from "../api/client";
 import type { Page } from "../api/types";
 import { useAuth } from "../auth/context";
 import { LinkButton } from "../components/ui";
+import { todayPacific } from "../lib/time";
 
 function StatCard({
   to,
@@ -34,9 +35,30 @@ function StatCard({
   );
 }
 
+function OwnerStats() {
+  const today = todayPacific();
+  return (
+    <div className="grid grid-cols-2 gap-3">
+      <StatCard
+        to="/fees?overdue=1"
+        label="Overdue fees"
+        queryKey={["fees", "count", "overdue"]}
+        path="/fees?overdue=true&limit=1"
+      />
+      <StatCard
+        to="/fees?followup=1"
+        label="Fee follow-ups due"
+        queryKey={["fees", "count", "followup", today]}
+        path={`/fees?followup_due_by=${today}&limit=1`}
+      />
+    </div>
+  );
+}
+
 export function HomePage() {
   const { user } = useAuth();
   if (!user) return null;
+  const isOwner = user.role === "owner";
 
   return (
     <div className="space-y-6">
@@ -72,6 +94,8 @@ export function HomePage() {
         />
       </div>
 
+      {isOwner && <OwnerStats />}
+
       <div className="grid grid-cols-2 gap-3">
         <LinkButton to="/caregivers" variant="secondary" fullWidth>
           Find a caregiver
@@ -80,6 +104,25 @@ export function HomePage() {
           Add caregiver
         </LinkButton>
       </div>
+
+      <section className="space-y-3">
+        <h2 className="text-lg font-semibold text-slate-900">{isOwner ? "Owner tools" : "Reports"}</h2>
+        <div className="grid grid-cols-2 gap-3">
+          <LinkButton to="/reports" variant="secondary" fullWidth>
+            Reports
+          </LinkButton>
+          {isOwner && (
+            <LinkButton to="/fees" variant="secondary" fullWidth>
+              Fees
+            </LinkButton>
+          )}
+          {isOwner && (
+            <LinkButton to="/team" variant="secondary" fullWidth>
+              Team
+            </LinkButton>
+          )}
+        </div>
+      </section>
     </div>
   );
 }
