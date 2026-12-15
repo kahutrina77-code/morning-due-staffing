@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkPayRate, formatMoney, formatPayRate } from "./money";
+import { checkAmount, checkPayRate, formatMoney, formatPayRate, toCents } from "./money";
 
 describe("formatMoney", () => {
   it("formats strings and numbers", () => {
@@ -39,5 +39,42 @@ describe("checkPayRate", () => {
   it("rejects rates above $500", () => {
     expect(checkPayRate("500.01")).toContain("too high");
     expect(checkPayRate("999")).toContain("too high");
+  });
+});
+
+describe("checkAmount", () => {
+  it("accepts normal amounts", () => {
+    for (const amount of ["1500", "1500.00", "0.01", "999999.99", " 250.5 "]) {
+      expect(checkAmount(amount)).toBeNull();
+    }
+  });
+
+  it("rejects bad formats", () => {
+    for (const amount of ["", "abc", "10.999", "1000000", "-5", "1,500"]) {
+      expect(checkAmount(amount)).toBe("Enter the amount in dollars, like 1500.00.");
+    }
+  });
+
+  it("rejects zero", () => {
+    expect(checkAmount("0")).toBe("The amount must be more than zero.");
+    expect(checkAmount("0.00")).toBe("The amount must be more than zero.");
+  });
+
+  it("names what is being entered", () => {
+    expect(checkAmount("", "payment")).toContain("payment");
+    expect(checkAmount("0", "fee")).toContain("fee");
+  });
+});
+
+describe("toCents", () => {
+  it("converts exactly, without floating point drift", () => {
+    expect(toCents("19.99")).toBe(1999);
+    expect(toCents("1000.10")).toBe(100010);
+    expect(toCents(0.07)).toBe(7);
+  });
+
+  it("makes amounts comparable", () => {
+    expect(toCents("500.00") > toCents("499.99")).toBe(true);
+    expect(toCents("500") === toCents(500.0)).toBe(true);
   });
 });
