@@ -14,6 +14,7 @@ const POSTINGS: Item = { to: "/postings", label: "Postings", end: false };
 const REPORTS: Item = { to: "/reports", label: "Reports", end: false };
 const FEES: Item = { to: "/fees", label: "Fees", end: false };
 const TEAM: Item = { to: "/team", label: "Team", end: false };
+const AUDIT: Item = { to: "/audit", label: "Audit log", end: false };
 const ACCOUNT: Item = { to: "/account", label: "Account", end: false };
 
 // Five tabs fit a phone. Reports, Fees and Team are reached from Home.
@@ -28,7 +29,7 @@ export function AppShell() {
     FACILITIES,
     POSTINGS,
     REPORTS,
-    ...(isOwner ? [FEES, TEAM] : []),
+    ...(isOwner ? [FEES, TEAM, AUDIT] : []),
     ACCOUNT,
   ];
 

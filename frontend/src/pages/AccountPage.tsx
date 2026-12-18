@@ -1,6 +1,6 @@
 import { Link } from "react-router";
 import { useAuth } from "../auth/context";
-import { Button } from "../components/ui";
+import { Button, LinkButton } from "../components/ui";
 
 export function AccountPage() {
   const { user, logout } = useAuth();
@@ -30,6 +30,11 @@ export function AccountPage() {
       </dl>
 
       <div className="space-y-3">
+        {!user.totp_enabled && (
+          <LinkButton to="/security/two-step" fullWidth>
+            Set up two-step sign-in
+          </LinkButton>
+        )}
         <Link
           to="/change-password"
           className="inline-flex min-h-12 w-full items-center justify-center rounded-lg border border-slate-300 bg-white px-5 text-base font-semibold text-slate-800 hover:bg-slate-50"
