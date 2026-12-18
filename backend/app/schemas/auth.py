@@ -18,6 +18,8 @@ class UserOut(BaseModel):
     role: str
     totp_enabled: bool
     must_change_password: bool
+    # Set by the API: true while an owner still has to turn on two-step sign-in
+    must_setup_mfa: bool = False
 
 
 class MfaSetupOut(BaseModel):

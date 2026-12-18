@@ -6,7 +6,14 @@ from sqlalchemy.orm import Session
 
 from app.core import security
 from app.core.config import get_settings
-from app.core.deps import SESSION_COOKIE, get_current_user, get_session_user, require_role
+from app.core.deps import (
+    SESSION_COOKIE,
+    get_current_user,
+    get_session_user,
+    needs_mfa_setup,
+    require_role,
+)
+from app.core.ratelimit import enforce_login_rate_limit
 from app.db.audit import set_audit_user
 from app.db.session import get_db
 from app.models.user import User, UserSession
@@ -21,7 +28,15 @@ def _invalid() -> HTTPException:
     return HTTPException(status_code=401, detail="Invalid email or password")
 
 
-@router.post("/login", response_model=UserOut)
+def _out(user: User) -> UserOut:
+    out = UserOut.model_validate(user)
+    out.must_setup_mfa = needs_mfa_setup(user)
+    return out
+
+
+@router.post(
+    "/login", response_model=UserOut, dependencies=[Depends(enforce_login_rate_limit)]
+)
 def login(body: LoginRequest, response: Response, db: Session = Depends(get_db)):
     now = datetime.now(timezone.utc)
     user = db.scalar(select(User).where(User.email == body.email.lower()))
@@ -43,7 +58,7 @@ def login(body: LoginRequest, response: Response, db: Session = Depends(get_db))
 
     code_ok = True
     if password_ok and user.totp_enabled:
-        code_ok = security.verify_totp(user.totp_secret or "", body.totp_code or "")
+        code_ok = security.verify_user_totp(user.totp_secret, body.totp_code or "")
 
     if not (password_ok and code_ok):
         accounts.register_failed_login(db, user, now)
@@ -74,7 +89,7 @@ def login(body: LoginRequest, response: Response, db: Session = Depends(get_db))
         samesite="lax",
         path="/",
     )
-    return user
+    return _out(user)
 
 
 @router.post("/logout")
@@ -94,7 +109,7 @@ def logout(
 
 @router.get("/me", response_model=UserOut)
 def me(user: User = Depends(get_session_user)):
-    return user
+    return _out(user)
 
 
 @router.post("/password", status_code=204)
@@ -114,29 +129,28 @@ def change_password(
     return Response(status_code=204)
 
 
+# The two-step routes use get_session_user, so an owner can reach them while setup is still required
 @router.post("/mfa/setup", response_model=MfaSetupOut)
-def mfa_setup(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def mfa_setup(user: User = Depends(get_session_user), db: Session = Depends(get_db)):
     if user.totp_enabled:
         raise HTTPException(status_code=409, detail="MFA is already enabled")
-    user.totp_secret = security.new_totp_secret()
+    secret = security.new_totp_secret()
+    user.totp_secret = security.encrypt_secret(secret)
     db.commit()
-    return MfaSetupOut(
-        secret=user.totp_secret,
-        otpauth_uri=security.totp_uri(user.totp_secret, user.email),
-    )
+    return MfaSetupOut(secret=secret, otpauth_uri=security.totp_uri(secret, user.email))
 
 
 @router.post("/mfa/enable", response_model=UserOut)
 def mfa_enable(
-    body: MfaCodeIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)
+    body: MfaCodeIn, user: User = Depends(get_session_user), db: Session = Depends(get_db)
 ):
     if user.totp_enabled:
         raise HTTPException(status_code=409, detail="MFA is already enabled")
-    if not user.totp_secret or not security.verify_totp(user.totp_secret, body.code):
+    if not security.verify_user_totp(user.totp_secret, body.code):
         raise HTTPException(status_code=400, detail="Invalid code")
     user.totp_enabled = True
     db.commit()
-    return user
+    return _out(user)
 
 
 # Kept so the role tests have an owner-only route to probe
