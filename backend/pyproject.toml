@@ -12,6 +12,7 @@ dependencies = [
     "argon2-cffi",
     "pyotp",
     "tzdata",
+    "cryptography"
 ]
 
 [project.optional-dependencies]

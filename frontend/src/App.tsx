@@ -7,6 +7,7 @@ import { AccountPage } from "./pages/AccountPage";
 import { AssignmentDetailPage } from "./pages/AssignmentDetailPage";
 import { AssignmentEditPage } from "./pages/AssignmentEditPage";
 import { AssignmentsPage } from "./pages/AssignmentsPage";
+import { AuditPage } from "./pages/AuditPage";
 import { CaregiverDetailPage } from "./pages/CaregiverDetailPage";
 import { CaregiverFormPage } from "./pages/CaregiverFormPage";
 import { CaregiversPage } from "./pages/CaregiversPage";
@@ -33,6 +34,7 @@ import { SubmitPostingPage } from "./pages/SubmitPostingPage";
 import { TeamDetailPage } from "./pages/TeamDetailPage";
 import { TeamNewPage } from "./pages/TeamNewPage";
 import { TeamPage } from "./pages/TeamPage";
+import { TwoStepSetupPage } from "./pages/TwoStepSetupPage";
 
 export default function App() {
   return (
@@ -41,6 +43,7 @@ export default function App() {
         <Route path="/login" element={<LoginPage />} />
         <Route element={<RequireAuth />}>
           <Route path="/change-password" element={<ChangePasswordPage />} />
+          <Route path="/security/two-step" element={<TwoStepSetupPage />} />
           <Route element={<AppShell />}>
             <Route index element={<HomePage />} />
             <Route path="caregivers" element={<CaregiversPage />} />
@@ -74,6 +77,7 @@ export default function App() {
               <Route path="team" element={<TeamPage />} />
               <Route path="team/new" element={<TeamNewPage />} />
               <Route path="team/:id" element={<TeamDetailPage />} />
+              <Route path="audit" element={<AuditPage />} />
             </Route>
           </Route>
         </Route>

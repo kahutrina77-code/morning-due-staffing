@@ -121,6 +121,11 @@ export function HomePage() {
               Team
             </LinkButton>
           )}
+          {isOwner && (
+            <LinkButton to="/audit" variant="secondary" fullWidth>
+              Audit log
+            </LinkButton>
+          )}
         </div>
       </section>
     </div>

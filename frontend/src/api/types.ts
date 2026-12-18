@@ -7,7 +7,9 @@ export interface User {
   role: Role;
   totp_enabled: boolean;
   must_change_password: boolean;
-}
+  must_setup_mfa: boolean;
+};
+
 
 export interface Page<T> {
   items: T[];

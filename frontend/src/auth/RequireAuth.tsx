@@ -36,5 +36,13 @@ export function RequireAuth() {
     return <Navigate to="/change-password" replace />;
   }
 
+  if (
+    !user.must_change_password &&
+    user.must_setup_mfa &&
+    location.pathname !== "/security/two-step"
+  ) {
+    return <Navigate to="/security/two-step" replace />;
+  }
+
   return <Outlet />;
 }

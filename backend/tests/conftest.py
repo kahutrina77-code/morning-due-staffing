@@ -43,6 +43,8 @@ os.environ["DATABASE_URL"] = (
 )
 os.environ.setdefault("SECRET_KEY", "test-secret-key-not-for-production")
 os.environ["ENVIRONMENT"] = "development"
+os.environ["REQUIRE_OWNER_MFA"] = "false"
+os.environ["LOGIN_RATE_LIMIT_PER_MINUTE"] = "0"
 
 
 @pytest.fixture(scope="session")
